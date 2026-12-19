@@ -1,0 +1,12 @@
+.git
+.github
+**/node_modules
+**/.medusa
+**/.next
+**/.turbo
+**/.env
+**/.env.*
+**/*.log
+**/__tests__
+tests
+docs
