@@ -41,7 +41,7 @@ pr:
       - apps/storefront/**
 
 pool:
-  vm-image: ubuntu-latest
+  vmImage: ubuntu-latest
 
 variables:
   NODE_VERSION: "24.24.0"
