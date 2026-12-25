@@ -101,13 +101,13 @@ stages:
               version: "$(NODE_VERSION)"                                      
               checkLatest: true
 
-          - task: Cache@2                                                     # Built-in task to cache/restore folders across runs
-            displayName: "Cache pnpm store"                                   # Friendly step name in UI
-            inputs:                                                           # Task input parameters
-              key: 'pnpm | "$(Agent.OS)" \vert{} $(LOCKFILE_PATH)'                  # Unique cache key tied to OS and lockfile hash
-              restoreKeys: |                                                  # Fallback key if exact lockfile hash misses
-                pnpm | "$(Agent.OS)"                                          # Reuse most recent cache for the same OS
-              path: "$(PNPM_STORE_DIR)"                                       # Folder path to save and restore
+          - task: Cache@2
+            displayName: Cache pnpm store
+            inputs:
+              key: 'pnpm | "$(Agent.OS)" | pnpm-lock.yaml'
+              restoreKeys: |
+                pnpm | "$(Agent.OS)"
+              path: $(Pipeline.Workspace)/.pnpm-store                                     # Folder path to save and restore
 
 
           - task: Bash@3
