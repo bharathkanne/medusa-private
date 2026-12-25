@@ -117,7 +117,7 @@ stages:
                 set -euo pipefail
                 corepack enable
                 corepack prepare pnpm@$(PNPM_VERSION) --activate
-                pnpm config set store-dir "$(PNPM_VERSION)
+                pnpm config set store-dir "$(PNPM_VERSION)"
             displayName: "Enable the pnpm $(PNPM_VERSION)"
   
 
