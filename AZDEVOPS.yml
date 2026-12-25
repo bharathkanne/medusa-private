@@ -107,7 +107,7 @@ stages:
               key: 'pnpm | "$(Agent.OS)" | pnpm-lock.yaml'
               restoreKeys: |
                 pnpm | "$(Agent.OS)"
-              path: $(Pipeline.Workspace)/.pnpm-store                                     # Folder path to save and restore
+              path: $(Pipeline.Workspace)/.pnpm-store                                     
 
 
           - task: Bash@3
