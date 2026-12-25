@@ -16,18 +16,136 @@ trigger:
       - turbo.json
       - eslint.config.ts
       - azure-pipelines.yml
+      - .npmrc
+    exclude:
+      - "**/*.md"
+      - apps/storefront/**
+pr: 
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - apps/backend/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - turbo.json
+      - eslint.config.ts
+      - azure-pipelines.yml
+      - .npmrc
     exclude:
       - "**/*.md"
       - apps/storefront/**
 
 pool:
   Medusa
-  
-steps:
-- script: echo Hello, world!
-  displayName: 'Run a one-line script'
 
-- script: |
-    echo Add other tasks to build, test, and deploy your project.
-    echo See https://aka.ms/yaml
-  displayName: 'Run a multi-line script'
+variables:
+  NODE_VERSION: "24.24.0"
+  PNPM_VERSION: "10.12.3"
+  PNPM_STORE_DIR: $(Pipeline.Workspace)/.pnpm-store
+  IMAGE-TAG: $(Build.SourceVersion)
+  IMAGE_REF: $(CONTAINER_REGISTRY)/$(IMAGE_REPOSITORY):$(IMAGE_TAG)
+  BACKEND_DIR: "apps/backend"
+  LOCKFILE_PATH: "apps/backend/pnpm-lock.yaml"
+  DOCKER_SERVICE_CONNECTION: "medusa-acr-sc"
+  OIDC_SERVICE_CONNECTION: "medusa-oidc-sc"
+  IMAGE_REPO: "yourregistry.azurecr.io/medusa-backend"
+  IMAGE_ARCHIVE: "$(Pipeline.Workspace)/medusa-backend-image.tar"
+
+resources:
+  containers:
+    - container: postgres
+      image: postgres:17-alpine
+      ports:
+        - 5432
+      env:
+        POSTGRES_USER: medusa_ci
+        POSTGRES_PASSWORd: ci_temp_password_only
+        POSTGRES_DB: medusa_test
+      options: >-
+        --healthy-cmd "pg_isready -U medusa_ci -d medusa_test"
+        --health-interval 5s
+        --healthy-timeout 5s
+        --healthy-retries 12 
+      
+    - container:
+      image: redis:7.2-alpine
+      ports:
+        - 6379
+      options: >-
+        --healthy-cmd "redis-cli ping"
+        --healthy-interval 5s
+        --healthy-timeout 5s
+        --healthy-retries 12s
+
+
+
+stages:
+  - stage: Validate_unit
+    displayName: "valiodate and unit test"
+    jobs:
+      - job: Backend_unit
+        displayName: typecheck, Lint & unit test
+        pool: 
+          Medusa
+        steps:
+          - checkout: self
+            fetchDepth: 1
+
+          - task: UseNode@1                                                   # Built-in Azure task to install/select Node.js
+            displayName: "Pin Node.js $(NODE_VERSION)"                        
+            inputs:                                                           
+              version: "$(NODE_VERSION)"                                      
+              checkLatest: true
+
+          - task: Cache@2                                                     # Built-in task to cache/restore folders across runs
+            displayName: "Cache pnpm store"                                   # Friendly step name in UI
+            inputs:                                                           # Task input parameters
+              key: 'pnpm | "$(Agent.OS)" \vert{} $(LOCKFILE_PATH)'                  # Unique cache key tied to OS and lockfile hash
+              restoreKeys: |                                                  # Fallback key if exact lockfile hash misses
+                pnpm | "$(Agent.OS)"                                          # Reuse most recent cache for the same OS
+              path: "$(PNPM_STORE_DIR)"                                       # Folder path to save and restore
+
+
+          - task: Bash@3
+            inputs:
+              targetType: 'inline'
+              script: |
+                set -euo pipefail
+                corepack enable
+                corepack prepare pnpm@$(PNPM_VERSION) --activate
+                pnpm config set store-dir "$(PNPM_VERSION)
+            displayName: "Enable the pnpm $(PNPM_VERSION)"
+  
+
+          - task: Bash@3
+            inputs:
+              targetType: 'inline'
+              script: |
+                cd $(BACKEND_DIR)
+                pnpm install --frozen-lockfile
+            displayName: "Install Dependencies From frozen file"
+
+          - bash: |                                                           
+              set -euo pipefail                                               
+              cd "$(BACKEND_DIR)"                                             
+              pnpm exec tsc --noEmit                                         
+              if node -e "const s=require('./package.json').scripts||{}; process.exit(s.lint?0:1)"; then 
+                pnpm run lint                                                 
+              fi                                                             
+              if node -e "const s=require('./package.json').scripts||{}; process.exit(s['test:unit']?0:1)"; then 
+                pnpm run test:unit                                           
+              else                                                            
+                echo "##[warning]No test:unit script defined yet."            
+              fi                                                              
+            displayName: "Run Typecheck, Lint & Unit Tests"            
+
+
+
+
+
+
+
+
