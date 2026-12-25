@@ -93,6 +93,7 @@ stages:
         steps:
           - checkout: self
             fetchDepth: 1
+            clean: true
 
           - task: UseNode@1                                                   # Built-in Azure task to install/select Node.js
             displayName: "Pin Node.js $(NODE_VERSION)"                        
