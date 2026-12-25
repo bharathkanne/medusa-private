@@ -4,11 +4,25 @@
 # https://aka.ms/yaml
 
 trigger:
-- main
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - apps/backend/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - turbo.json
+      - eslint.config.ts
+      - azure-pipelines.yml
+    exclude:
+      - "**/*.md"
+      - apps/storefront/**
 
 pool:
-  vmImage: ubuntu-latest
-
+  Medusa
+  
 steps:
 - script: echo Hello, world!
   displayName: 'Run a one-line script'
