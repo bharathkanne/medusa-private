@@ -1,0 +1,182 @@
+# Azure DevOps CI Pipeline — Medusa Backend (Step 2)
+#
+# Required pipeline variables (configure in Azure DevOps UI / variable group):
+#   - DOCKER_SERVICE_CONNECTION : Docker Registry service connection name
+#   - CONTAINER_REGISTRY        : Registry hostname (e.g. myacr.azurecr.io or ghcr.io/org)
+#   - IMAGE_REPOSITORY          : Image name without tag (e.g. medusa-backend)
+#   - MEDUSA_BACKEND_URL        : Optional build-arg backend URL (default http://localhost:9000)
+
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - apps/backend/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - turbo.json
+      - eslint.config.ts
+      - azure-pipelines.yml
+    exclude:
+      - "**/*.md"
+      - apps/storefront/**
+
+pr:
+  branches:
+    include:
+      - main
+  paths:
+    include:
+      - apps/backend/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - turbo.json
+      - eslint.config.ts
+      - azure-pipelines.yml
+    exclude:
+      - "**/*.md"
+      - apps/storefront/**
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  NODE_VERSION: "24.24.0"
+  PNPM_VERSION: "10.12.3"
+  PNPM_STORE_DIR: $(Pipeline.Workspace)/.pnpm-store
+  IMAGE_TAG: $(Build.SourceVersion)
+  IMAGE_REF: $(CONTAINER_REGISTRY)/$(IMAGE_REPOSITORY):$(IMAGE_TAG)
+
+stages:
+  - stage: TestBackend
+    displayName: "Lint, Typecheck, Migrate & Test"
+    jobs:
+      - job: BackendCI
+        displayName: "Backend CI"
+        services:
+          postgres:
+            image: postgres:17-alpine
+            ports:
+              - 5432:5432
+            env:
+              POSTGRES_USER: medusa_ci
+              POSTGRES_PASSWORD: medusa_ci_password
+              POSTGRES_DB: medusa_ci
+            options: >-
+              --health-cmd="pg_isready -U medusa_ci -d medusa_ci"
+              --health-interval=10s
+              --health-timeout=5s
+              --health-retries=5
+          redis:
+            image: redis:7.2-alpine
+            ports:
+              - 6379:6379
+            options: >-
+              --health-cmd="redis-cli ping"
+              --health-interval=10s
+              --health-timeout=5s
+              --health-retries=5
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgres://medusa_ci:medusa_ci_password@localhost:5432/medusa_ci
+          DB_HOST: localhost
+          DB_PORT: "5432"
+          DB_USERNAME: medusa_ci
+          DB_PASSWORD: medusa_ci_password
+          DB_WAITINGROOM_DATABASE: postgres
+          DB_SSL_DISABLE: "true"
+          REDIS_URL: redis://localhost:6379
+          CACHE_REDIS_URL: redis://localhost:6379/1
+          EVENTS_REDIS_URL: redis://localhost:6379/2
+          STORE_CORS: http://localhost:8000
+          ADMIN_CORS: http://localhost:9000
+          AUTH_CORS: http://localhost:8000,http://localhost:9000
+          JWT_SECRET: ci-only-ephemeral-jwt-secret
+          COOKIE_SECRET: ci-only-ephemeral-cookie-secret
+        steps:
+          - checkout: self
+            fetchDepth: 1
+
+          - task: NodeTool@0
+            displayName: "Install Node.js $(NODE_VERSION)"
+            inputs:
+              versionSpec: $(NODE_VERSION)
+
+          - script: |
+              corepack enable
+              corepack prepare pnpm@$(PNPM_VERSION) --activate
+              pnpm config set store-dir "$(PNPM_STORE_DIR)"
+            displayName: "Enable pnpm $(PNPM_VERSION)"
+
+          - task: Cache@2
+            displayName: "Cache pnpm store"
+            inputs:
+              key: 'pnpm | "$(Agent.OS)" | pnpm-lock.yaml'
+              restoreKeys: |
+                pnpm | "$(Agent.OS)"
+              path: $(PNPM_STORE_DIR)
+
+          - script: pnpm install --frozen-lockfile
+            displayName: "Install dependencies (frozen lockfile)"
+
+          - script: pnpm --dir apps/backend exec tsc --noEmit
+            displayName: "Typecheck backend"
+
+          - script: pnpm --dir apps/backend run lint
+            displayName: "Lint backend"
+
+          - script: |
+              pnpm --dir apps/backend exec medusa db:migrate
+              pnpm --dir apps/backend exec medusa db:migrate
+            displayName: "Verify database migrations are idempotent (run twice)"
+
+          - script: pnpm --dir apps/backend run test:unit
+            displayName: "Run unit tests"
+            continueOnError: false
+
+          - script: pnpm --dir apps/backend run test:integration:http
+            displayName: "Run HTTP integration tests"
+
+  - stage: BuildAndPush
+    displayName: "Build, Push & Record Digest"
+    dependsOn: TestBackend
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: DockerBuildPush
+        displayName: "Build and push backend image"
+        steps:
+          - checkout: self
+            fetchDepth: 1
+
+          - task: Docker@2
+            displayName: "Login to container registry"
+            inputs:
+              command: login
+              containerRegistry: $(DOCKER_SERVICE_CONNECTION)
+
+          - script: |
+              set -euo pipefail
+              docker build \
+                --file apps/backend/Dockerfile \
+                --build-arg MEDUSA_BACKEND_URL="${MEDUSA_BACKEND_URL:-http://localhost:9000}" \
+                --tag "$(IMAGE_REF)" \
+                .
+              docker push "$(IMAGE_REF)"
+
+              DIGEST="$(docker inspect --format='{{index .RepoDigests 0}}' "$(IMAGE_REF)")"
+              if [ -z "${DIGEST}" ] || [[ "${DIGEST}" != *"@sha256:"* ]]; then
+                echo "##vso[task.logissue type=error]Failed to resolve immutable @sha256 digest for $(IMAGE_REF)"
+                exit 1
+              fi
+
+              mkdir -p "$(Build.ArtifactStagingDirectory)"
+              echo "${DIGEST}" > "$(Build.ArtifactStagingDirectory)/image-digest.txt"
+              echo "Pushed immutable image: ${DIGEST}"
+            displayName: "Build, push, and capture @sha256 digest"
+
+          - publish: $(Build.ArtifactStagingDirectory)/image-digest.txt
+            artifact: image-digest
+            displayName: "Publish immutable image digest artifact"

@@ -4,7 +4,7 @@
 # =========================
 # Stage 1: Build
 # =========================
-FROM node:24.22.3-slim AS builder
+FROM node:24.24.0-slim AS builder
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="/pnpm:$PATH"
@@ -48,7 +48,7 @@ RUN test -x /standalone/node_modules/.bin/medusa
 # =========================
 # Stage 3: Runtime
 # =========================
-FROM node:24.22.3-slim AS runtime
+FROM node:24.24.0-slim AS runtime
 
 ENV NODE_ENV=production \
     PORT=9000 \
