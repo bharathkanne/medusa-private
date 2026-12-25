@@ -17,6 +17,7 @@ trigger:
       - eslint.config.ts
       - azure-pipelines.yml
       - .npmrc
+      - AZDEVOPS.yml
     exclude:
       - "**/*.md"
       - apps/storefront/**
@@ -33,6 +34,7 @@ pr:
       - turbo.json
       - eslint.config.ts
       - azure-pipelines.yml
+      - AZDEVOPS.yml
       - .npmrc
     exclude:
       - "**/*.md"
