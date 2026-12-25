@@ -41,7 +41,7 @@ pr:
       - apps/storefront/**
 
 pool:
-  Medusa
+  vm-image: ubuntu-latest
 
 variables:
   NODE_VERSION: "24.24.0"
@@ -90,8 +90,8 @@ stages:
     jobs:
       - job: Backend_unit
         displayName: typecheck, Lint & unit test
-        pool: 
-          Medusa
+        
+        
         steps:
           - checkout: self
             fetchDepth: 1
