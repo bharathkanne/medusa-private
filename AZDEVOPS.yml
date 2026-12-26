@@ -64,13 +64,13 @@ resources:
         - 5432:5432
       env:
         POSTGRES_USER: medusa_ci
-        POSTGRES_PASSWORd: ci_temp_password_only
+        POSTGRES_PASSWORD: ci_temp_password_only
         POSTGRES_DB: medusa_test
       options: >-
-        --healthy-cmd "pg_isready -U medusa_ci -d medusa_test"
+        --health-cmd "pg_isready -U medusa_ci -d medusa_test"
         --health-interval 5s
-        --healthy-timeout 5s
-        --healthy-retries 12 
+        --health-timeout 5s
+        --health-retries 12
       
     - container:
       image: redis:7.2-alpine
