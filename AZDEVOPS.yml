@@ -227,5 +227,49 @@ stages:
               REDIS_URL: "redis://localhost:6379"
               DB_SSL_DISABLE: "true"
 
+  - stage: Shiftleft_Security
+    displayName: "Shift-left Security"
+    dependsOn: []
+    jobs:
+      - job: Secrect_Scan
+        displayName: "Secrects_Scan(Gitleaks)"
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - checkout: self
+            fetchDepth: 0
+            clean: true
 
+          - task: Bash@3
+            inputs:
+              targetType: 'inline'
+              script: |
+                set -euo pipefail 
+                docker run --rm -v "$(Build.SourcesDirectory):/repo" \ 
+                zricethezav/gitleaks:latest \
+                detect --source="/repo" --redact \   
+                --report-format=sarif \
+                --report-path="/repo/gitleaks.sarif" \
+                --exit-code=1
+            displayName: "Scan repository for leaked secrets"
 
+          - bash: |
+              set -e
+
+              echo "Running TruffleHog live secret scan"
+
+              docker run --rm \
+                -v "$(Build.SourcesDirectory):/repo:ro" \
+                trufflesecurity/trufflehog:latest \
+                git file:///repo \
+                --results=verified \
+                --fail \
+                --fail-on-scan-errors \
+                --no-update
+            displayName: "Scan Git history for secrets"          
+
+          - task: PublishBuildArtifacts@1
+            inputs:
+              PathtoPublish: '$(Build.ArtifactStagingDirectory)/Security-reports'
+              ArtifactName: 'Security-gitleaks,Trufflehog'
+              publishLocation: 'Container'
