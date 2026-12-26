@@ -25,7 +25,7 @@ if (process.env.DATABASE_URL) {
   }
 
   process.env.DATABASE_URL = databaseUrl.toString()
-
+// jest
   // Medusa integration-test utilities require separate DB credentials.
   process.env.DB_HOST = databaseUrl.hostname
   process.env.DB_PORT = databaseUrl.port || "5432"
