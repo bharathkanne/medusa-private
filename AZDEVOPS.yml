@@ -61,7 +61,7 @@ resources:
     - container: postgres
       image: postgres:17-alpine
       ports:
-        - 5432
+        - 5432:5432
       env:
         POSTGRES_USER: medusa_ci
         POSTGRES_PASSWORd: ci_temp_password_only
@@ -75,7 +75,7 @@ resources:
     - container:
       image: redis:7.2-alpine
       ports:
-        - 6379
+        - 6379:6379
       options: >-
         --healthy-cmd "redis-cli ping"
         --healthy-interval 5s
@@ -89,9 +89,10 @@ stages:
     displayName: "valiodate and unit test"
     jobs:
       - job: Backend_unit
-        displayName: typecheck, Lint & unit test
+        displayName: typecheck, Lint & Http test
         
-        
+        services:
+          postgres: postgres
         steps:
           - checkout: self
             fetchDepth: 1
@@ -131,24 +132,26 @@ stages:
                 pnpm install --frozen-lockfile
             displayName: "Install Dependencies From frozen file"
 
-          - bash: |                                                           
-              set -euo pipefail                                               
-              cd "$(BACKEND_DIR)"                                             
-              pnpm exec tsc --noEmit                                         
-              if node -e "const s=require('./package.json').scripts||{}; process.exit(s.lint?0:1)"; then 
-                pnpm run lint                                                 
-              fi                                                             
-               if node -e "const s = require('./package.json').scripts || {}; process.exit(s['test:integration:http'] ? 0 : 1)"; then
+
+          - bash: |
+              set -euo pipefail
+              cd "$(BACKEND_DIR)"
+
+              pnpm exec tsc --noEmit
+
+              if node -e "const s = require('./package.json').scripts || {}; process.exit(s.lint ? 0 : 1)"; then
+                pnpm run lint
+              fi
+
+              if node -e "const s = require('./package.json').scripts || {}; process.exit(s['test:integration:http'] ? 0 : 1)"; then
                 pnpm run test:integration:http
               else
-               echo "##[warning]No test:integration:http script defined."
-              fi                                                             
-            displayName: "Run Typecheck, Lint & Unit Tests"            
-
-
-
-
-
+                echo "##[error]No test:integration:http script defined."
+                exit 1
+              fi
+            displayName: "Run Typecheck, Lint & HTTP Integration Tests"
+            env:
+              DATABASE_URL: "postgres://medusa_ci:ci_temp_password_only@127.0.0.1:5432/medusa_test"
 
 
 
