@@ -85,11 +85,14 @@ resources:
 
 
 stages:
-  - stage: Validate_unit
-    displayName: "valiodate and unit test"
+  - stage: Validate_test
+    displayName: "Valiodate and test"
+    dependsOn: [] 
+    isSkippable: false
+    lockBehavior: runLatest
     jobs:
-      - job: Backend_unit
-        displayName: typecheck, Lint & Http test
+      - job: Backend_test
+        displayName: Typecheck, Lint & Http test
         
         services:
           postgres: postgres
