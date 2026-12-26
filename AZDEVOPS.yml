@@ -133,6 +133,46 @@ stages:
                 pnpm install --frozen-lockfile
             displayName: "Install Dependencies From frozen file"
 
+          - bash: |
+              set -euo pipefail
+
+              node <<'NODE'
+              const net = require("net")
+              const url = new URL(process.env.DATABASE_URL)
+
+              console.log("PostgreSQL host:", url.hostname)
+              console.log("PostgreSQL port:", url.port || "5432")
+              console.log("Database:", url.pathname.slice(1))
+              console.log("Username:", decodeURIComponent(url.username))
+              console.log("Password configured:", Boolean(url.password))
+
+              const socket = net.createConnection({
+                host: url.hostname,
+                port: Number(url.port || 5432),
+                timeout: 5000,
+              })
+
+              socket.on("connect", () => {
+                console.log("TCP connection to PostgreSQL succeeded")
+                socket.end()
+              })
+
+              socket.on("timeout", () => {
+                console.error("TCP connection timed out")
+                socket.destroy()
+                process.exitCode = 1
+              })
+
+              socket.on("error", (error) => {
+                console.error("TCP connection failed:", error.message)
+                process.exitCode = 1
+              })
+              NODE
+            displayName: "Check PostgreSQL connection"
+            env:
+              DATABASE_URL: "postgres://medusa_ci:ci_temp_password_only@127.0.0.1:5432/medusa_test"
+
+
 
           - bash: |
               set -euo pipefail
