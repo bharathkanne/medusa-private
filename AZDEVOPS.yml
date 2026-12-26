@@ -228,48 +228,64 @@ stages:
               DB_SSL_DISABLE: "true"
 
   - stage: Shiftleft_Security
-    displayName: "Shift-left Security"
+    displayName: "Shift-left security"
     dependsOn: []
+
     jobs:
-      - job: Secrect_Scan
-        displayName: "Secrects_Scan(Gitleaks)"
+      - job: Secret_Scan
+        displayName: "Secret scan: Gitleaks and TruffleHog"
+
         pool:
           vmImage: ubuntu-latest
+
         steps:
           - checkout: self
             fetchDepth: 0
             clean: true
 
-          - task: Bash@3
-            inputs:
-              targetType: 'inline'
-              script: |
-                set -euo pipefail 
-                docker run --rm -v "$(Build.SourcesDirectory):/repo" \ 
+          - bash: |
+              set -euo pipefail
+
+              mkdir -p "$(Build.ArtifactStagingDirectory)/Security-reports"
+
+              echo "Scanning Git history with Gitleaks"
+
+              docker run --rm \
+                -v "$(Build.SourcesDirectory):/repo:ro" \
+                -v "$(Build.ArtifactStagingDirectory)/Security-reports:/reports" \
                 zricethezav/gitleaks:latest \
-                detect --source="/repo" --redact \   
+                detect \
+                --source="/repo" \
+                --redact \
                 --report-format=sarif \
-                --report-path="/repo/gitleaks.sarif" \
+                --report-path="/reports/gitleaks.sarif" \
                 --exit-code=1
-            displayName: "Scan repository for leaked secrets"
+            displayName: "Scan repository with Gitleaks"
 
           - bash: |
-              set -e
+              set -euo pipefail
 
-              echo "Running TruffleHog live secret scan"
+              mkdir -p "$(Build.ArtifactStagingDirectory)/Security-reports"
+
+              echo "Scanning Git history with TruffleHog"
 
               docker run --rm \
                 -v "$(Build.SourcesDirectory):/repo:ro" \
                 trufflesecurity/trufflehog:latest \
                 git file:///repo \
                 --results=verified \
+                --sarif \
                 --fail \
                 --fail-on-scan-errors \
-                --no-update
-            displayName: "Scan Git history for secrets"          
+                --no-update \
+                > "$(Build.ArtifactStagingDirectory)/Security-reports/trufflehog.sarif"
+            displayName: "Scan repository with TruffleHog"
+            condition: succeededOrFailed()
 
           - task: PublishBuildArtifacts@1
+            displayName: "Publish secret scan reports"
+            condition: succeededOrFailed()
             inputs:
               PathtoPublish: '$(Build.ArtifactStagingDirectory)/Security-reports'
-              ArtifactName: 'Security-gitleaks,Trufflehog'
+              ArtifactName: 'Security-Gitleaks-TruffleHog'
               publishLocation: 'Container'
