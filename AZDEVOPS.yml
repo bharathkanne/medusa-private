@@ -138,11 +138,11 @@ stages:
               if node -e "const s=require('./package.json').scripts||{}; process.exit(s.lint?0:1)"; then 
                 pnpm run lint                                                 
               fi                                                             
-              if node -e "const s=require('./package.json').scripts||{}; process.exit(s['test:unit']?0:1)"; then 
-                pnpm run test:unit                                           
-              else                                                            
-                echo "##[warning]No test:unit script defined yet."            
-              fi                                                              
+               if node -e "const s = require('./package.json').scripts || {}; process.exit(s['test:integration:http'] ? 0 : 1)"; then
+                pnpm run test:integration:http
+              else
+               echo "##[warning]No test:integration:http script defined."
+              fi                                                             
             displayName: "Run Typecheck, Lint & Unit Tests"            
 
 
