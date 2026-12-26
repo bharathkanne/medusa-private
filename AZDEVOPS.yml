@@ -21,7 +21,7 @@ trigger:
     exclude:
       - "**/*.md"
       - apps/storefront/**
-pr: 
+pr:
   branches:
     include:
       - main
@@ -71,7 +71,7 @@ resources:
         --health-interval 5s
         --health-timeout 5s
         --health-retries 12
-      
+
     - container: redis
       image: redis:7.2-alpine
       ports:
@@ -87,13 +87,13 @@ resources:
 stages:
   - stage: Validate_test
     displayName: "Valiodate and test"
-    dependsOn: [] 
+    dependsOn: []
     isSkippable: false
     lockBehavior: runLatest
     jobs:
       - job: Backend_test
         displayName: Typecheck, Lint & Http test
-        
+
         services:
           postgres: postgres
           redis: redis
@@ -102,10 +102,10 @@ stages:
             fetchDepth: 1
             clean: true
 
-          - task: UseNode@1                                                   
-            displayName: "Pin Node.js $(NODE_VERSION)"                        
-            inputs:                                                           
-              version: "$(NODE_VERSION)"                                      
+          - task: UseNode@1
+            displayName: "Pin Node.js $(NODE_VERSION)"
+            inputs:
+              version: "$(NODE_VERSION)"
               checkLatest: true
 
           - task: Cache@2
@@ -114,7 +114,7 @@ stages:
               key: 'pnpm | "$(Agent.OS)" | pnpm-lock.yaml'
               restoreKeys: |
                 pnpm | "$(Agent.OS)"
-              path: $(Pipeline.Workspace)/.pnpm-store                                     
+              path: $(Pipeline.Workspace)/.pnpm-store
 
 
           - task: Bash@3
@@ -126,7 +126,7 @@ stages:
                 corepack prepare pnpm@$(PNPM_VERSION) --activate
                 pnpm config set store-dir "$(PNPM_STORE_DIR)"
             displayName: "Enable the pnpm $(PNPM_VERSION)"
-  
+
 
           - task: Bash@3
             inputs:
@@ -216,7 +216,7 @@ stages:
               fi
 
               if node -e "const s = require('./package.json').scripts || {}; process.exit(s['test:integration:http'] ? 0 : 1)"; then
-                pnpm run test:integration:http
+                pnpm run test:integration:http --coverage
               else
                 echo "##[error]No test:integration:http script defined."
                 exit 1
@@ -226,6 +226,54 @@ stages:
               DATABASE_URL: "postgres://medusa_ci:ci_temp_password_only@localhost:5432/medusa_test"
               REDIS_URL: "redis://localhost:6379"
               DB_SSL_DISABLE: "true"
+
+
+          - task: Bash@3
+            displayName: Run HTTP integration tests with coverage
+            inputs:
+              targetType: inline
+              workingDirectory: '$(Build.SourcesDirectory)/apps/backend'
+              script: |
+                set -eu
+
+                pnpm run test:integration:http --coverage
+
+                # Confirm Jest created the report.
+                test -f coverage/lcov.info
+
+
+          - task: Bash@3
+            displayName: Install Codecov CLI
+            inputs:
+              targetType: inline
+              script: |
+                set -eu
+
+                python3 --version
+                python3 -m venv "$(Agent.TempDirectory)/codecov-venv"
+
+                "$(Agent.TempDirectory)/codecov-venv/bin/python" -m pip install \
+                  "codecov-cli==11.3.2"
+
+                "$(Agent.TempDirectory)/codecov-venv/bin/codecovcli" --help
+
+
+          - task: Bash@3
+            displayName: Upload HTTP coverage to Codecov
+            inputs:
+              targetType: inline
+              workingDirectory: '$(Build.SourcesDirectory)/apps/backend'
+              script: |
+                set -eu
+
+                test -f coverage/lcov.info
+
+                "$(Agent.TempDirectory)/codecov-venv/bin/codecovcli" upload-process \
+                  --disable-search \
+                  --fail-on-error \
+                  -f coverage/lcov.info
+            env:
+              CODECOV_TOKEN: $(CODECOV_TOKEN)
 
   - stage: Shiftleft_Security
     displayName: "Shift-left security"
