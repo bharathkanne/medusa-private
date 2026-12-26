@@ -220,8 +220,8 @@ stages:
               fi
             displayName: "Run Typecheck, Lint & HTTP Integration Tests"
             env:
-              DATABASE_URL: "postgres://medusa_ci:ci_temp_password_only@127.0.0.1:5432/medusa_test"
-              REDIS_URL: "redis://127.0.0.1:6379"
+              DATABASE_URL: "postgres://medusa_ci:ci_temp_password_only@localhost:5432/medusa_test"
+              REDIS_URL: "redis://localhost:6379"
               DB_SSL_DISABLE: "true"
 
 
