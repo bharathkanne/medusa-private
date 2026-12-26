@@ -121,7 +121,7 @@ stages:
                 set -euo pipefail
                 corepack enable
                 corepack prepare pnpm@$(PNPM_VERSION) --activate
-                pnpm config set store-dir "$(PNPM_VERSION)"
+                pnpm config set store-dir "$(PNPM_STORE_DIR)"
             displayName: "Enable the pnpm $(PNPM_VERSION)"
   
 
@@ -222,6 +222,7 @@ stages:
             env:
               DATABASE_URL: "postgres://medusa_ci:ci_temp_password_only@127.0.0.1:5432/medusa_test"
               REDIS_URL: "redis://127.0.0.1:6379"
+              DB_SSL_DISABLE: "true"
 
 
 
