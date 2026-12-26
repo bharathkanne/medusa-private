@@ -172,7 +172,35 @@ stages:
             env:
               DATABASE_URL: "postgres://medusa_ci:ci_temp_password_only@127.0.0.1:5432/medusa_test"
 
+          - bash: |
+              set -euo pipefail
 
+              echo "Checking PostgreSQL authentication and permissions..."
+
+              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
+                SELECT current_user,
+                      current_database(),
+                      inet_server_addr(),
+                      inet_server_port();
+              "
+
+              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
+                SELECT rolname, rolcreatedb, rolsuper
+                FROM pg_roles
+                WHERE rolname = current_user;
+              "
+
+              echo "Checking temporary database creation..."
+              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c \
+                'CREATE DATABASE medusa_ci_connection_check'
+
+              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c \
+                'DROP DATABASE medusa_ci_connection_check'
+
+              echo "PostgreSQL authentication and database creation succeeded."
+            displayName: "Verify PostgreSQL authentication and permissions"
+            env:
+              DATABASE_URL: "postgres://medusa_ci:ci_temp_password_only@127.0.0.1:5432/medusa_test"
 
           - bash: |
               set -euo pipefail
