@@ -86,194 +86,241 @@ resources:
 
 stages:
   - stage: Validate_test
-    displayName: "Valiodate and test"
+    displayName: "Validate and test"
     dependsOn: []
     isSkippable: false
     lockBehavior: runLatest
+
     jobs:
       - job: Backend_test
-        displayName: Typecheck, Lint & Http test
+        displayName: "Typecheck, lint and HTTP integration tests"
 
         services:
           postgres: postgres
           redis: redis
+
         steps:
+          # ------------------------------------------------------------
+          # 1. Checkout repository
+          # ------------------------------------------------------------
           - checkout: self
             fetchDepth: 1
             clean: true
 
+          # ------------------------------------------------------------
+          # 2. Install the configured Node.js version
+          # ------------------------------------------------------------
           - task: UseNode@1
             displayName: "Pin Node.js $(NODE_VERSION)"
             inputs:
               version: "$(NODE_VERSION)"
               checkLatest: true
 
+          # ------------------------------------------------------------
+          # 3. Restore the pnpm store cache
+          # ------------------------------------------------------------
           - task: Cache@2
-            displayName: Cache pnpm store
+            displayName: "Cache pnpm store"
             inputs:
               key: 'pnpm | "$(Agent.OS)" | pnpm-lock.yaml'
               restoreKeys: |
                 pnpm | "$(Agent.OS)"
-              path: $(Pipeline.Workspace)/.pnpm-store
+              path: "$(Pipeline.Workspace)/.pnpm-store"
 
-
+          # ------------------------------------------------------------
+          # 4. Enable pnpm
+          # ------------------------------------------------------------
           - task: Bash@3
+            displayName: "Enable pnpm $(PNPM_VERSION)"
             inputs:
-              targetType: 'inline'
+              targetType: inline
               script: |
                 set -euo pipefail
+
                 corepack enable
                 corepack prepare pnpm@$(PNPM_VERSION) --activate
                 pnpm config set store-dir "$(PNPM_STORE_DIR)"
-            displayName: "Enable the pnpm $(PNPM_VERSION)"
 
-
+          # ------------------------------------------------------------
+          # 5. Install dependencies
+          # ------------------------------------------------------------
           - task: Bash@3
+            displayName: "Install dependencies from frozen lockfile"
             inputs:
-              targetType: 'inline'
+              targetType: inline
+              workingDirectory: "$(BACKEND_DIR)"
               script: |
-                cd $(BACKEND_DIR)
+                set -euo pipefail
+
                 pnpm install --frozen-lockfile
-            displayName: "Install Dependencies From frozen file"
 
-          - bash: |
-              set -euo pipefail
-
-              node <<'NODE'
-              const net = require("net")
-              const url = new URL(process.env.DATABASE_URL)
-
-              console.log("PostgreSQL host:", url.hostname)
-              console.log("PostgreSQL port:", url.port || "5432")
-              console.log("Database:", url.pathname.slice(1))
-              console.log("Username:", decodeURIComponent(url.username))
-              console.log("Password configured:", Boolean(url.password))
-
-              const socket = net.createConnection({
-                host: url.hostname,
-                port: Number(url.port || 5432),
-                timeout: 5000,
-              })
-
-              socket.on("connect", () => {
-                console.log("TCP connection to PostgreSQL succeeded")
-                socket.end()
-              })
-
-              socket.on("timeout", () => {
-                console.error("TCP connection timed out")
-                socket.destroy()
-                process.exitCode = 1
-              })
-
-              socket.on("error", (error) => {
-                console.error("TCP connection failed:", error.message)
-                process.exitCode = 1
-              })
-              NODE
+          # ------------------------------------------------------------
+          # 6. Check PostgreSQL network connectivity
+          # ------------------------------------------------------------
+          - task: Bash@3
             displayName: "Check PostgreSQL connection"
+            inputs:
+              targetType: inline
+              script: |
+                set -euo pipefail
+
+                node <<'NODE'
+                const net = require("net")
+                const url = new URL(process.env.DATABASE_URL)
+
+                console.log("PostgreSQL host:", url.hostname)
+                console.log("PostgreSQL port:", url.port || "5432")
+                console.log("Database:", url.pathname.slice(1))
+                console.log("Username present:", Boolean(url.username))
+                console.log("Password configured:", Boolean(url.password))
+
+                const socket = net.createConnection({
+                  host: url.hostname,
+                  port: Number(url.port || 5432),
+                  timeout: 5000,
+                })
+
+                socket.on("connect", () => {
+                  console.log("TCP connection to PostgreSQL succeeded")
+                  socket.end()
+                })
+
+                socket.on("timeout", () => {
+                  console.error("TCP connection timed out")
+                  socket.destroy()
+                  process.exitCode = 1
+                })
+
+                socket.on("error", (error) => {
+                  console.error("TCP connection failed:", error.message)
+                  process.exitCode = 1
+                })
+                NODE
             env:
               DATABASE_URL: "postgres://medusa_ci:ci_temp_password_only@127.0.0.1:5432/medusa_test"
 
-          - bash: |
-              set -euo pipefail
-
-              echo "Checking PostgreSQL authentication and permissions..."
-
-              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
-                SELECT current_user,
-                      current_database(),
-                      inet_server_addr(),
-                      inet_server_port();
-              "
-
-              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
-                SELECT rolname, rolcreatedb, rolsuper
-                FROM pg_roles
-                WHERE rolname = current_user;
-              "
-
-              echo "Checking temporary database creation..."
-              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c \
-                'CREATE DATABASE medusa_ci_connection_check'
-
-              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c \
-                'DROP DATABASE medusa_ci_connection_check'
-
-              echo "PostgreSQL authentication and database creation succeeded."
+          # ------------------------------------------------------------
+          # 7. Verify PostgreSQL authentication and permissions
+          # ------------------------------------------------------------
+          - task: Bash@3
             displayName: "Verify PostgreSQL authentication and permissions"
+            inputs:
+              targetType: inline
+              script: |
+                set -euo pipefail
+
+                echo "Checking PostgreSQL authentication and permissions..."
+
+                psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
+                  SELECT current_user,
+                         current_database(),
+                         inet_server_addr(),
+                         inet_server_port();
+                "
+
+                psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
+                  SELECT rolname, rolcreatedb, rolsuper
+                  FROM pg_roles
+                  WHERE rolname = current_user;
+                "
+
+                echo "Checking temporary database creation..."
+
+                psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c \
+                  'CREATE DATABASE medusa_ci_connection_check'
+
+                psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c \
+                  'DROP DATABASE medusa_ci_connection_check'
+
+                echo "PostgreSQL authentication and database creation succeeded."
             env:
               DATABASE_URL: "postgres://medusa_ci:ci_temp_password_only@127.0.0.1:5432/medusa_test"
 
-          - bash: |
-              set -euo pipefail
-              cd "$(BACKEND_DIR)"
+          # ------------------------------------------------------------
+          # 8. Typecheck, lint, and run HTTP tests with coverage
+          # ------------------------------------------------------------
+          - task: Bash@3
+            displayName: "Run typecheck, lint and HTTP tests with coverage"
+            inputs:
+              targetType: inline
+              workingDirectory: "$(BACKEND_DIR)"
+              script: |
+                set -euo pipefail
 
-              pnpm exec tsc --noEmit
+                echo "Running TypeScript typecheck..."
+                pnpm exec tsc --noEmit
 
-              if node -e "const s = require('./package.json').scripts || {}; process.exit(s.lint ? 0 : 1)"; then
-                pnpm run lint
-              fi
+                echo "Checking for a lint script..."
+                if node -e \
+                  "const s = require('./package.json').scripts || {}; process.exit(s.lint ? 0 : 1)"
+                then
+                  pnpm run lint
+                else
+                  echo "No lint script found; skipping lint."
+                fi
 
-              if node -e "const s = require('./package.json').scripts || {}; process.exit(s['test:integration:http'] ? 0 : 1)"; then
-                pnpm run test:integration:http --coverage
-              else
-                echo "##[error]No test:integration:http script defined."
-                exit 1
-              fi
-            displayName: "Run Typecheck, Lint & HTTP Integration Tests"
+                echo "Running HTTP integration tests with coverage..."
+                if node -e \
+                  "const s = require('./package.json').scripts || {}; process.exit(s['test:integration:http'] ? 0 : 1)"
+                then
+                  pnpm run test:integration:http --coverage
+                else
+                  echo "##[error]No test:integration:http script defined."
+                  exit 1
+                fi
+
+                echo "Checking for the LCOV coverage report..."
+                if [ ! -f coverage/lcov.info ]; then
+                  echo "##[error]Jest did not create coverage/lcov.info."
+                  exit 1
+                fi
+
+                ls -lh coverage/lcov.info
             env:
               DATABASE_URL: "postgres://medusa_ci:ci_temp_password_only@localhost:5432/medusa_test"
               REDIS_URL: "redis://localhost:6379"
               DB_SSL_DISABLE: "true"
 
-
+          # ------------------------------------------------------------
+          # 9. Install Codecov CLI in an isolated Python environment
+          # ------------------------------------------------------------
           - task: Bash@3
-            displayName: Run HTTP integration tests with coverage
-            inputs:
-              targetType: inline
-              workingDirectory: '$(Build.SourcesDirectory)/apps/backend'
-              script: |
-                set -eu
-
-                pnpm run test:integration:http --coverage
-
-                # Confirm Jest created the report.
-                test -f coverage/lcov.info
-
-
-          - task: Bash@3
-            displayName: Install Codecov CLI
+            displayName: "Install Codecov CLI"
             inputs:
               targetType: inline
               script: |
-                set -eu
+                set -euo pipefail
 
                 python3 --version
+
                 python3 -m venv "$(Agent.TempDirectory)/codecov-venv"
 
-                "$(Agent.TempDirectory)/codecov-venv/bin/python" -m pip install \
-                  "codecov-cli==11.3.2"
+                "$(Agent.TempDirectory)/codecov-venv/bin/python" \
+                  -m pip install "codecov-cli==11.3.2"
 
                 "$(Agent.TempDirectory)/codecov-venv/bin/codecovcli" --help
 
-
+          # ------------------------------------------------------------
+          # 10. Upload the existing coverage report
+          # ------------------------------------------------------------
           - task: Bash@3
-            displayName: Upload HTTP coverage to Codecov
+            displayName: "Upload HTTP coverage to Codecov"
             inputs:
               targetType: inline
-              workingDirectory: '$(Build.SourcesDirectory)/apps/backend'
+              workingDirectory: "$(BACKEND_DIR)"
               script: |
-                set -eu
+                set -euo pipefail
 
                 test -f coverage/lcov.info
 
-                "$(Agent.TempDirectory)/codecov-venv/bin/codecovcli" upload-process \
+                "$(Agent.TempDirectory)/codecov-venv/bin/codecovcli" \
+                  upload-process \
                   --disable-search \
                   --fail-on-error \
                   -f coverage/lcov.info
             env:
               CODECOV_TOKEN: $(CODECOV_TOKEN)
+
 
   - stage: Shiftleft_Security
     displayName: "Shift-left security"
