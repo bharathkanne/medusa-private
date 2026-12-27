@@ -377,6 +377,19 @@ stages:
             displayName: "Scan repository with TruffleHog"
             condition: succeededOrFailed()
 
+          - task: MicrosoftSecurityDevOps@1
+            displayName: "Security Scan - Microsoft Security DevOps"
+            inputs:
+             command: "run"
+             policy: "azuredevops"
+             categories: "code,IaC,containers"
+             tools: "eslint,checkov,trivy"
+             publish: true
+             artifactName: "CodeAnalysisLogs"
+             break: true
+            timeoutInMinutes: 15
+            continueOnError: false
+
           - task: PublishBuildArtifacts@1
             displayName: "Publish secret scan reports"
             condition: succeededOrFailed()
