@@ -389,7 +389,25 @@ stages:
               break: true
             timeoutInMinutes: 15
             continueOnError: false
+          # Install Trivy Security Scanner
+          - task: Bash@3
+            displayName: "Install Trivy Security Scanner"
+            inputs:
+              targetType: inline
+              script: |
+                set -euo pipefail
 
+                TRIVY_VERSION="0.77.0"
+
+                echo "Installing Trivy ${TRIVY_VERSION}..."
+
+                curl -sfL \
+                  https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh \
+                  | sudo sh -s -- -b /usr/local/bin "v${TRIVY_VERSION}"
+
+                echo "Verifying Trivy installation..."
+                trivy --version
+            timeoutInMinutes: 5
           # Trivy - Software Composition Analysis
           - task: Bash@3
             displayName: "SCA - Trivy Dependency Vulnerability Scan"
