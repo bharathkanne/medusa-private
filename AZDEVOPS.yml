@@ -201,10 +201,11 @@ stages:
 
               // Scanner parameters may contain credentials.
               process.stdout.write(
-                `##vso[task.setvariable variable=SONAR_PARAMS_MAIN;issecret=true]${value}\n`
+                `##vso[task.setvariable variable=SONARQUBE_SCANNER_PARAMS;issecret=true]${value}\n`
               )
 
               console.log("Branch parameter removed:", hadBranch)
+              console.log("Remaining keys:", Object.keys(params).sort().join(", "))
               NODE
             displayName: "Prepare main-branch SonarQube parameters"
             condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
@@ -214,8 +215,6 @@ stages:
             condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
             inputs:
               jdkversion: 'JAVA_HOME_17_X64'
-            env:
-              SONARQUBE_SCANNER_PARAMS: $(SONAR_PARAMS_MAIN)
 
           - task: SonarQubePublish@9
             displayName: "Publish SonarQube quality gate"
