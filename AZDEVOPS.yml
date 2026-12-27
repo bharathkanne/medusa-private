@@ -210,11 +210,8 @@ stages:
             condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
 
           - task: SonarQubeAnalyze@9
-            displayName: "Run SonarQube analysis"
-            condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
-            env:
-              SONARQUBE_SCANNER_PARAMS: $(SONAR_PARAMS_MAIN)
-
+            inputs:
+              jdkversion: 'JAVA_HOME_17_X64'
           - task: SonarQubePublish@9
             displayName: "Publish SonarQube quality gate"
             condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
