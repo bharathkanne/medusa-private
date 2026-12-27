@@ -148,7 +148,11 @@ stages:
               SonarQube: 'Sonarqubedev'
               scannerMode: 'cli'
               configMode: 'manual'
+<<<<<<< HEAD
               cliProjectKey: '$(SONARPROJKEY)'
+=======
+              cliProjectKey: '$SONARPROJKEY'
+>>>>>>> 813ada4 (Update AZDEVOPS.yml for Azure Pipelines)
               cliProjectName: 'medusa app'
               cliSources: '.'
               extraProperties: |
