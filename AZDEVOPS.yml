@@ -87,9 +87,134 @@ resources:
 
 
 stages:
+  - stage: Shiftleft_Security
+    displayName: "Shift-left security"
+    dependsOn: []
+
+    jobs:
+      - job: Secret_Scan
+        displayName: "Secret scan: Gitleaks and TruffleHog"
+
+        pool:
+          vmImage: ubuntu-latest
+
+        steps:
+          - checkout: self
+            fetchDepth: 0
+            clean: true
+
+          - bash: |
+              set -euo pipefail
+
+              mkdir -p "$(Build.ArtifactStagingDirectory)/Security-reports"
+
+              echo "Scanning Git history with Gitleaks"
+
+              docker run --rm \
+                -v "$(Build.SourcesDirectory):/repo:ro" \
+                -v "$(Build.ArtifactStagingDirectory)/Security-reports:/reports" \
+                zricethezav/gitleaks:latest \
+                detect \
+                --source="/repo" \
+                --redact \
+                --report-format=sarif \
+                --report-path="/reports/gitleaks.sarif" \
+                --exit-code=1
+            displayName: "Scan repository with Gitleaks"
+
+          - bash: |
+              set -euo pipefail
+
+              mkdir -p "$(Build.ArtifactStagingDirectory)/Security-reports"
+
+              echo "Scanning Git history with TruffleHog"
+
+              docker run --rm \
+                -v "$(Build.SourcesDirectory):/repo:ro" \
+                trufflesecurity/trufflehog:latest \
+                git file:///repo \
+                --results=verified \
+                --sarif \
+                --fail \
+                --fail-on-scan-errors \
+                --no-update \
+                > "$(Build.ArtifactStagingDirectory)/Security-reports/trufflehog.sarif"
+            displayName: "Scan repository with TruffleHog"
+            condition: succeededOrFailed()
+
+          # Microsoft Security DevOps - SAST and IaC
+          - task: MicrosoftSecurityDevOps@1
+            displayName: "Microsoft Security DevOps"
+            inputs:
+              command: "run"
+              policy: "azuredevops"
+              categories: "code,IaC"
+              publish: true
+              artifactName: "MSDO-Security-Reports"
+              break: true
+            timeoutInMinutes: 15
+            continueOnError: false
+          # Install Trivy Security Scanner
+          - task: Bash@3
+            displayName: "Install Trivy Security Scanner"
+            inputs:
+              targetType: inline
+              script: |
+                set -euo pipefail
+
+                TRIVY_VERSION="0.77.0"
+
+                echo "Installing Trivy ${TRIVY_VERSION}..."
+
+                curl -sfL \
+                  https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh \
+                  | sudo sh -s -- -b /usr/local/bin "v${TRIVY_VERSION}"
+
+                echo "Verifying Trivy installation..."
+                trivy --version
+            timeoutInMinutes: 5
+          # Trivy - Software Composition Analysis
+          - task: Bash@3
+            displayName: "SCA - Trivy Dependency Vulnerability Scan"
+            inputs:
+              targetType: "inline"
+              script: |
+                set -euo pipefail
+
+                mkdir -p "$(Build.ArtifactStagingDirectory)/trivy-sca"
+
+                trivy fs \
+                  --scanners vuln \
+                  --severity HIGH,CRITICAL \
+                  --ignorefile "$(Build.SourcesDirectory)/.trivyignore" \
+                  --exit-code 1 \
+                  --format sarif \
+                  --output "$(Build.ArtifactStagingDirectory)/trivy-sca/trivy-sca.sarif" \
+                  "$(Build.SourcesDirectory)"
+            timeoutInMinutes: 15
+            continueOnError: false
+            condition: succeededOrFailed()
+
+          # Publish Trivy SCA security reports
+          - task: PublishPipelineArtifact@1
+            displayName: "Publish Trivy SCA Security Reports"
+            inputs:
+              targetPath: "$(Build.ArtifactStagingDirectory)/trivy-sca"
+              artifact: "Trivy-SCA-Reports"
+              publishLocation: "pipeline"
+            condition: succeededOrFailed()
+
+          - task: PublishBuildArtifacts@1
+            displayName: "Publish secret scan reports"
+            condition: succeededOrFailed()
+            inputs:
+              PathtoPublish: '$(Build.ArtifactStagingDirectory)/Security-reports'
+              ArtifactName: 'Security-Gitleaks-TruffleHog'
+              publishLocation: 'Container'
+
   - stage: Validate_test
     displayName: "Validate and test"
-    dependsOn: []
+    dependsOn: Shiftleft_Security
     isSkippable: false
     lockBehavior: runLatest
 
@@ -322,129 +447,3 @@ stages:
                   -f coverage/lcov.info
             env:
               CODECOV_TOKEN: $(CODECOV_TOKEN)
-
-
-  - stage: Shiftleft_Security
-    displayName: "Shift-left security"
-    dependsOn: []
-
-    jobs:
-      - job: Secret_Scan
-        displayName: "Secret scan: Gitleaks and TruffleHog"
-
-        pool:
-          vmImage: ubuntu-latest
-
-        steps:
-          - checkout: self
-            fetchDepth: 0
-            clean: true
-
-          - bash: |
-              set -euo pipefail
-
-              mkdir -p "$(Build.ArtifactStagingDirectory)/Security-reports"
-
-              echo "Scanning Git history with Gitleaks"
-
-              docker run --rm \
-                -v "$(Build.SourcesDirectory):/repo:ro" \
-                -v "$(Build.ArtifactStagingDirectory)/Security-reports:/reports" \
-                zricethezav/gitleaks:latest \
-                detect \
-                --source="/repo" \
-                --redact \
-                --report-format=sarif \
-                --report-path="/reports/gitleaks.sarif" \
-                --exit-code=1
-            displayName: "Scan repository with Gitleaks"
-
-          - bash: |
-              set -euo pipefail
-
-              mkdir -p "$(Build.ArtifactStagingDirectory)/Security-reports"
-
-              echo "Scanning Git history with TruffleHog"
-
-              docker run --rm \
-                -v "$(Build.SourcesDirectory):/repo:ro" \
-                trufflesecurity/trufflehog:latest \
-                git file:///repo \
-                --results=verified \
-                --sarif \
-                --fail \
-                --fail-on-scan-errors \
-                --no-update \
-                > "$(Build.ArtifactStagingDirectory)/Security-reports/trufflehog.sarif"
-            displayName: "Scan repository with TruffleHog"
-            condition: succeededOrFailed()
-
-          # Microsoft Security DevOps - SAST and IaC
-          - task: MicrosoftSecurityDevOps@1
-            displayName: "Microsoft Security DevOps"
-            inputs:
-              command: "run"
-              policy: "azuredevops"
-              categories: "code,IaC"
-              publish: true
-              artifactName: "MSDO-Security-Reports"
-              break: true
-            timeoutInMinutes: 15
-            continueOnError: false
-          # Install Trivy Security Scanner
-          - task: Bash@3
-            displayName: "Install Trivy Security Scanner"
-            inputs:
-              targetType: inline
-              script: |
-                set -euo pipefail
-
-                TRIVY_VERSION="0.77.0"
-
-                echo "Installing Trivy ${TRIVY_VERSION}..."
-
-                curl -sfL \
-                  https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh \
-                  | sudo sh -s -- -b /usr/local/bin "v${TRIVY_VERSION}"
-
-                echo "Verifying Trivy installation..."
-                trivy --version
-            timeoutInMinutes: 5
-          # Trivy - Software Composition Analysis
-          - task: Bash@3
-            displayName: "SCA - Trivy Dependency Vulnerability Scan"
-            inputs:
-              targetType: "inline"
-              script: |
-                set -euo pipefail
-
-                mkdir -p "$(Build.ArtifactStagingDirectory)/trivy-sca"
-
-                trivy fs \
-                  --scanners vuln \
-                  --severity HIGH,CRITICAL \
-                  --ignorefile "$(Build.SourcesDirectory)/.trivyignore" \
-                  --exit-code 1 \
-                  --format sarif \
-                  --output "$(Build.ArtifactStagingDirectory)/trivy-sca/trivy-sca.sarif" \
-                  "$(Build.SourcesDirectory)"
-            timeoutInMinutes: 15
-            continueOnError: false
-            condition: succeededOrFailed()
-
-          # Publish Trivy SCA security reports
-          - task: PublishPipelineArtifact@1
-            displayName: "Publish Trivy SCA Security Reports"
-            inputs:
-              targetPath: "$(Build.ArtifactStagingDirectory)/trivy-sca"
-              artifact: "Trivy-SCA-Reports"
-              publishLocation: "pipeline"
-            condition: succeededOrFailed()
-
-          - task: PublishBuildArtifacts@1
-            displayName: "Publish secret scan reports"
-            condition: succeededOrFailed()
-            inputs:
-              PathtoPublish: '$(Build.ArtifactStagingDirectory)/Security-reports'
-              ArtifactName: 'Security-Gitleaks-TruffleHog'
-              publishLocation: 'Container'
