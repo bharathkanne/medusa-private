@@ -381,7 +381,7 @@ stages:
 
           # Microsoft Security DevOps - SAST and IaC
           - task: MicrosoftSecurityDevOps@1
-            displayName: "SAST & IaC - Microsoft Security DevOps"
+            displayName: "Microsoft Security DevOps"
             inputs:
               command: "run"
               policy: "azuredevops"
