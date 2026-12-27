@@ -154,22 +154,45 @@ stages:
               cliSources: '.'
               extraProperties: |
                 sonar.exclusions=**/node_modules/**,**/.medusa/**,**/dist/**,**/build/**,**/coverage/**
-          - bash: |
-              echo "Build reason: $BUILD_REASON"
-              echo "Source branch: $BUILD_SOURCEBRANCH"
-              echo "Source branch name: $BUILD_SOURCEBRANCHNAME"
-              echo "Repository provider: $BUILD_REPOSITORY_PROVIDER"
-            displayName: "Show SonarQube branch context"
-          # Keep your existing Node, pnpm, install, lint and test steps here.
 
+          - bash: |
+              node <<'NODE'
+              const raw = process.env.SONARQUBE_SCANNER_PARAMS
+
+              if (!raw) {
+                console.log("Scanner parameters are not available to this step.")
+                process.exit(0)
+              }
+
+              try {
+                const params = JSON.parse(raw)
+
+                console.log(
+                  "sonar.branch.name present:",
+                  Object.prototype.hasOwnProperty.call(params, "sonar.branch.name")
+                )
+
+                console.log(
+                  "sonar.pullrequest.key present:",
+                  Object.prototype.hasOwnProperty.call(params, "sonar.pullrequest.key")
+                )
+              } catch {
+                console.error("Could not parse scanner parameters.")
+                process.exitCode = 1
+              }
+              NODE
+            displayName: "Check SonarQube branch parameters"
+            condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))  
+                
           - task: SonarQubeAnalyze@9
             displayName: "Run SonarQube analysis"
             condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
+
           - task: SonarQubePublish@9
             displayName: "Publish SonarQube quality gate"
             condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
             inputs:
-              pollingTimeoutSec: '300'
+              pollingTimeoutSec: '300'   
 
 
 
