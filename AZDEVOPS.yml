@@ -141,7 +141,7 @@ stages:
                 > "$(Build.ArtifactStagingDirectory)/Security-reports/trufflehog.sarif"
             displayName: "Scan repository with TruffleHog"
             condition: succeededOrFailed()
-         
+
 
          # Run SonarQube Community Build analysis only on the main branch.
 # Keep this snippet inside the same job's "steps:" list.
@@ -210,21 +210,24 @@ stages:
             condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
 
           - task: SonarQubeAnalyze@9
+            displayName: "Run SonarQube analysis"
+            condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
             inputs:
               jdkversion: 'JAVA_HOME_17_X64'
+            env:
+              SONARQUBE_SCANNER_PARAMS: $(SONAR_PARAMS_MAIN)
+
           - task: SonarQubePublish@9
             displayName: "Publish SonarQube quality gate"
             condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
             inputs:
               pollingTimeoutSec: '300'
-            env:
-              SONARQUBE_SCANNER_PARAMS: $(SONAR_PARAMS_MAIN)
 
 
 
 
 
-   
+
           # Microsoft Security DevOps - SAST and IaC
           - task: MicrosoftSecurityDevOps@1
             displayName: "Microsoft Security DevOps"
