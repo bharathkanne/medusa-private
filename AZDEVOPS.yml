@@ -142,6 +142,33 @@ stages:
             displayName: "Scan repository with TruffleHog"
             condition: succeededOrFailed()
 
+          - task: SonarQubePrepare@9
+            displayName: "Prepare SonarQube analysis"
+            inputs:
+              SonarQube: 'Sonarqubedev'
+              scannerMode: 'cli'
+              configMode: 'manual'
+              cliProjectKey: '$(SONARPROJKEY)'
+              cliProjectName: 'medusa app'
+              cliSources: '.'
+              extraProperties: |
+                sonar.exclusions=**/node_modules/**,**/.medusa/**,**/dist/**,**/build/**,**/coverage/**
+
+          # Keep your existing Node, pnpm, install, lint and test steps here.
+
+          - task: SonarQubeAnalyze@9
+            displayName: "Run SonarQube analysis"
+
+          - task: SonarQubePublish@9
+            displayName: "Publish SonarQube quality gate"
+            inputs:
+              pollingTimeoutSec: '300'
+
+
+
+
+
+
           # Microsoft Security DevOps - SAST and IaC
           - task: MicrosoftSecurityDevOps@1
             displayName: "Microsoft Security DevOps"
