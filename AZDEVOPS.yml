@@ -18,6 +18,7 @@ trigger:
       - azure-pipelines.yml
       - .npmrc
       - AZDEVOPS.yml
+      - .trivyignore
     exclude:
       - "**/*.md"
       - apps/storefront/**
@@ -36,6 +37,7 @@ pr:
       - azure-pipelines.yml
       - AZDEVOPS.yml
       - .npmrc
+      - .trivyignore
     exclude:
       - "**/*.md"
       - apps/storefront/**
