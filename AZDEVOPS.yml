@@ -141,6 +141,17 @@ stages:
                 > "$(Build.ArtifactStagingDirectory)/Security-reports/trufflehog.sarif"
             displayName: "Scan repository with TruffleHog"
             condition: succeededOrFailed()
+         
+
+         # Run SonarQube Community Build analysis only on the main branch.
+# Keep this snippet inside the same job's "steps:" list.
+
+          - bash: |
+              echo "Build reason: $BUILD_REASON"
+              echo "Source branch: $BUILD_SOURCEBRANCH"
+              echo "Source branch name: $BUILD_SOURCEBRANCHNAME"
+              echo "Repository provider: $BUILD_REPOSITORY_PROVIDER"
+            displayName: "Show SonarQube branch context"
 
           - task: SonarQubePrepare@9
             displayName: "Prepare SonarQube analysis"
@@ -156,49 +167,67 @@ stages:
                 sonar.exclusions=**/node_modules/**,**/.medusa/**,**/dist/**,**/build/**,**/coverage/**
 
           - bash: |
+              set -euo pipefail
+
               node <<'NODE'
               const raw = process.env.SONARQUBE_SCANNER_PARAMS
 
               if (!raw) {
-                console.log("Scanner parameters are not available to this step.")
-                process.exit(0)
+                console.error("SonarQube scanner parameters are unavailable.")
+                process.exit(1)
               }
+
+              let params
 
               try {
-                const params = JSON.parse(raw)
-
-                console.log(
-                  "sonar.branch.name present:",
-                  Object.prototype.hasOwnProperty.call(params, "sonar.branch.name")
-                )
-
-                console.log(
-                  "sonar.pullrequest.key present:",
-                  Object.prototype.hasOwnProperty.call(params, "sonar.pullrequest.key")
-                )
+                params = JSON.parse(raw)
               } catch {
-                console.error("Could not parse scanner parameters.")
-                process.exitCode = 1
+                console.error("Could not parse SonarQube scanner parameters.")
+                process.exit(1)
               }
+
+              const hadBranch = Object.prototype.hasOwnProperty.call(
+                params,
+                "sonar.branch.name"
+              )
+
+              delete params["sonar.branch.name"]
+
+              // Escape characters used by Azure DevOps logging commands.
+              const value = JSON.stringify(params)
+                .replace(/%/g, "%AZP25")
+                .replace(/\r/g, "%0D")
+                .replace(/\n/g, "%0A")
+
+              // Scanner parameters may contain credentials.
+              process.stdout.write(
+                `##vso[task.setvariable variable=SONAR_PARAMS_MAIN;issecret=true]${value}\n`
+              )
+
+              console.log("Branch parameter removed:", hadBranch)
               NODE
-            displayName: "Check SonarQube branch parameters"
-            condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))  
-                
+            displayName: "Prepare main-branch SonarQube parameters"
+            condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
+
           - task: SonarQubeAnalyze@9
             displayName: "Run SonarQube analysis"
             condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
+            env:
+              SONARQUBE_SCANNER_PARAMS: $(SONAR_PARAMS_MAIN)
 
           - task: SonarQubePublish@9
             displayName: "Publish SonarQube quality gate"
             condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
             inputs:
-              pollingTimeoutSec: '300'   
+              pollingTimeoutSec: '300'
+            env:
+              SONARQUBE_SCANNER_PARAMS: $(SONAR_PARAMS_MAIN)
 
 
 
 
 
-
+   
           # Microsoft Security DevOps - SAST and IaC
           - task: MicrosoftSecurityDevOps@1
             displayName: "Microsoft Security DevOps"
