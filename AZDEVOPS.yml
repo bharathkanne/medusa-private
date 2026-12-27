@@ -423,7 +423,7 @@ stages:
                 trivy fs \
                   --scanners vuln \
                   --severity HIGH,CRITICAL \
-                  --ignorefile .trivyignore
+                  --ignorefile "$(Build.SourcesDirectory)/.trivyignore" \
                   --exit-code 1 \
                   --format sarif \
                   --output "$(Build.ArtifactStagingDirectory)/trivy-sca/trivy-sca.sarif" \
