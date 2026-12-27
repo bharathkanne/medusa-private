@@ -153,14 +153,20 @@ stages:
               cliSources: '.'
               extraProperties: |
                 sonar.exclusions=**/node_modules/**,**/.medusa/**,**/dist/**,**/build/**,**/coverage/**
-
+          - bash: |
+              echo "Build reason: $BUILD_REASON"
+              echo "Source branch: $BUILD_SOURCEBRANCH"
+              echo "Source branch name: $BUILD_SOURCEBRANCHNAME"
+              echo "Repository provider: $BUILD_REPOSITORY_PROVIDER"
+            displayName: "Show SonarQube branch context"
           # Keep your existing Node, pnpm, install, lint and test steps here.
 
           - task: SonarQubeAnalyze@9
             displayName: "Run SonarQube analysis"
-
+            condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
           - task: SonarQubePublish@9
             displayName: "Publish SonarQube quality gate"
+            condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))
             inputs:
               pollingTimeoutSec: '300'
 
