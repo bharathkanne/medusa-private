@@ -46,7 +46,7 @@ variables:
   PNPM_VERSION: "10.12.3"
   PNPM_STORE_DIR: "$(Pipeline.Workspace)/.pnpm-store"
   BACKEND_DIR: "apps/backend"
-  LOCKFILE_PATH: "apps/backend/pnpm-lock.yaml"
+  LOCKFILE_PATH: "pnpm-lock.yaml"
   IMAGE_TAG: "$(Build.SourceVersion)"
   IMAGE_REPO: "$(CONTAINER_REGISTRY)/$(IMAGE_REPOSITORY)"
   DOCKER_SERVICE_CONNECTION: "medusa-acr-sc"
