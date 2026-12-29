@@ -53,6 +53,7 @@ variables:
   OIDC_SERVICE_CONNECTION: "medusa-oidc-sc"
   GITOPS_REPO_URL: "github.com/bharathkanne/medusa-gitops.git"
   GITOPS_DEV_OVERLAY: "apps/medusa-backend/overlays/dev/kustomization.yaml"
+  group: test
 
 resources:
   containers:
@@ -85,6 +86,7 @@ stages:
     parameters:
       trivyVersion: "0.77.0"
       sonarServiceConnection: "Sonarqubedev"
+      sonarProjectKey: $(SONARPROJKEY)
 
   - template: .azure/templates/stages/validate-backend.yml
     parameters:
