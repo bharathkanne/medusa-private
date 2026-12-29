@@ -4,7 +4,7 @@
 # =========================
 # Stage 1: Build
 # =========================
-FROM node:24.24.0-slim AS builder
+FROM node:24.24.0-trixie-slim AS builder
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="/pnpm:$PATH"
@@ -48,7 +48,7 @@ RUN test -x /standalone/node_modules/.bin/medusa
 # =========================
 # Stage 3: Runtime
 # =========================
-FROM node:24.24.0-slim AS runtime
+FROM node:24.24.0-trixie-slim AS runtime
 
 ENV NODE_ENV=production \
     PORT=9000 \
@@ -66,6 +66,12 @@ RUN mkdir -p /home/node/.config/medusa \
     && chown -R node:node /home/node
 RUN mkdir -p /app/.cache \
     && chown -R node:node /app
+
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
 USER node
 
 
