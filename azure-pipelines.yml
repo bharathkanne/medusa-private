@@ -41,19 +41,28 @@ pr:
 pool:
   vmImage: ubuntu-latest
 
+
 variables:
-  NODE_VERSION: "24.24.0"
-  PNPM_VERSION: "10.12.3"
-  PNPM_STORE_DIR: "$(Pipeline.Workspace)/.pnpm-store"
-  BACKEND_DIR: "apps/backend"
-  LOCKFILE_PATH: "pnpm-lock.yaml"
-  IMAGE_TAG: "$(Build.SourceVersion)"
-  IMAGE_REPO: "$(CONTAINER_REGISTRY)/$(IMAGE_REPOSITORY)"
-  DOCKER_SERVICE_CONNECTION: "medusa-acr-sc"
-  OIDC_SERVICE_CONNECTION: "medusa-oidc-sc"
-  GITOPS_REPO_URL: "github.com/bharathkanne/medusa-gitops.git"
-  GITOPS_DEV_OVERLAY: "apps/medusa-backend/overlays/dev/kustomization.yaml"
-  group: test
+  - group: test
+  - name: NODE_VERSION
+    value: "24.24.0"
+  - name: PNPM_VERSION
+    value: "10.12.3"
+  - name: PNPM_STORE_DIR
+    value: "$(Pipeline.Workspace)/.pnpm-store"
+  - name: BACKEND_DIR
+    value: "apps/backend"
+  - name: LOCKFILE_PATH
+    value: "pnpm-lock.yaml"
+  - name: IMAGE_TAG
+    value: "$(Build.SourceVersion)"
+  - name: IMAGE_REPO
+    value: "$(CONTAINER_REGISTRY)/$(IMAGE_REPOSITORY)"
+  - name: DOCKER_SERVICE_CONNECTION
+    value: "medusa-acr-sc"
+  - name: OIDC_SERVICE_CONNECTION
+    value: "medusa-oidc-sc"
+
 
 resources:
   containers:
