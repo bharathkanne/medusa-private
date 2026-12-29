@@ -124,7 +124,7 @@ export default async function seedDemoProducts({ container }: ExecArgs) {
   const currencyCodes: string[] = (
     stores[0]?.supported_currencies ?? []
   )
-    .map((currency: { currency_code?: string | null }) => currency?.currency_code)
+    .map((currency) => currency?.currency_code)
     .filter((code: string | null | undefined): code is string => Boolean(code))
 
   if (!currencyCodes.length) {
