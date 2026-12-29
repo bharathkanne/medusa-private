@@ -14,6 +14,9 @@ trigger:
       - .azure/templates/**
       - .npmrc
       - .trivyignore
+      - .dockerignore
+      - .trivyignore.image
+
     exclude:
       - "**/*.md"
       - apps/storefront/**
@@ -34,6 +37,8 @@ pr:
       - .azure/templates/**
       - .npmrc
       - .trivyignore
+      - .dockerignore
+      - .trivyignore.image
     exclude:
       - "**/*.md"
       - apps/storefront/**
@@ -62,7 +67,8 @@ variables:
     value: "medusa-acr-sc"
   - name: OIDC_SERVICE_CONNECTION
     value: "medusa-oidc-sc"
-
+  - name: IMAGE_REPO
+    value: "$(CONTAINER_REGISTRY)/$(IMAGE_REPOSITORY)"
 
 resources:
   containers:
@@ -106,6 +112,40 @@ stages:
       lockfilePath: "$(LOCKFILE_PATH)"
       pnpmStoreDir: "$(PNPM_STORE_DIR)"
      
+
+# ==========================================
+  # Stage 3: Container build and supply chain
+  # ==========================================
+
+  - template: .azure/templates/stages/docker-build-scan-sign.yml
+    parameters:
+      dependsOn:
+        - Validate_test
+
+      dockerfilePath: "apps/backend/Dockerfile"
+
+      buildContext: "."
+
+      buildArgs: |
+        MEDUSA_BACKEND_URL=$(MEDUSA_BACKEND_URL)
+
+      platform: "linux/amd64"
+
+      imageRepo: "$(IMAGE_REPO)"
+
+      acrName: "$(ACR_NAME)"
+
+      oidcServiceConnection: "medusa-oidc-sc"
+
+      cosignKeyUri: "$(COSIGN_KEY_URI)"
+
+      trivyVersion: "0.77.0"
+
+      trivyIgnoreFile: ".trivyignore.image"
+
+      cosignVersion: "2.6.6"
+
+      lockTag: true
 
   # - template: .azure/templates/stages/docker-build-scan-sign.yml
   #   parameters:

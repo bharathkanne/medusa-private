@@ -1,0 +1,11 @@
+# Container image vulnerability exceptions.
+#
+# Only add exceptions after reviewing:
+# - Runtime exposure
+# - Exploitability
+# - Availability of a fix
+# - Compensating controls
+# - Security approval
+# - Exception expiration date
+#
+# No approved runtime exceptions initially.
