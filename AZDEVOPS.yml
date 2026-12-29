@@ -3,45 +3,7 @@
 # Add steps that build, run tests, deploy, and more:
 # https://aka.ms/yaml
 
-trigger:
-  branches:
-    include:
-      - main
-  paths:
-    include:
-      - apps/backend/**
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - turbo.json
-      - eslint.config.ts
-      - azure-pipelines.yml
-      - .npmrc
-      - AZDEVOPS.yml
-      - .trivyignore
-    exclude:
-      - "**/*.md"
-      - apps/storefront/**
-pr:
-  branches:
-    include:
-      - main
-  paths:
-    include:
-      - apps/backend/**
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - turbo.json
-      - eslint.config.ts
-      - azure-pipelines.yml
-      - AZDEVOPS.yml
-      - .npmrc
-      - .trivyignore
-    exclude:
-      - "**/*.md"
-      - apps/storefront/**
-
+trigger: none
 pool:
   vmImage: ubuntu-latest
 
