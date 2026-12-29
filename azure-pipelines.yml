@@ -85,7 +85,7 @@ stages:
   - template: .azure/templates/stages/security-shiftleft.yml
     parameters:
       trivyVersion: "0.77.0"
-      sonarServiceConnection: "Sonarqubedev"
+      sonarServiceConnection: "sonar_new"
       sonarProjectKey: "$(SONARPROJKEY)"
 
   - template: .azure/templates/stages/validate-backend.yml
