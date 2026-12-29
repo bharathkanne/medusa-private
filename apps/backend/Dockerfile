@@ -67,10 +67,12 @@ RUN mkdir -p /home/node/.config/medusa \
 RUN mkdir -p /app/.cache \
     && chown -R node:node /app
 
-RUN apt-get update \
-    && apt-get upgrade -y --no-install-recommends \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+# syntax=docker/dockerfile:1
+
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    apt-get update \
+    && apt-get upgrade -y --no-install-recommends
 
 USER node
 
