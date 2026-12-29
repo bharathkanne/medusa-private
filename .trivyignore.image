@@ -70,3 +70,28 @@ CVE-2026-140249 exp:2027-01-31
 CVE-2026-140250 exp:2027-01-31
 CVE-2026-140251 exp:2027-01-31
 CVE-2026-140252 exp:2027-01-31
+# ============================================================
+# Debian 13 (Trixie) - Temporary vulnerability exceptions
+# Scan date: 2026-12-29
+# Expiration: 2027-01-31
+# No fixed versions reported by Trivy
+# ============================================================
+
+# util-linux package family
+# Installed version: 2.41.5-0+deb13u1
+# Affects 9 OS packages
+
+CVE-2026-76642 exp:2027-01-31
+CVE-2026-78408 exp:2027-01-31
+CVE-2026-78409 exp:2027-01-31
+CVE-2026-78410 exp:2027-01-31
+
+# SQLite - libsqlite3-0
+# Installed version: 3.46.1-7+deb13u2
+
+CVE-2026-119373 exp:2027-01-31
+CVE-2026-119374 exp:2027-01-31
+CVE-2026-119379 exp:2027-01-31
+CVE-2026-119586 exp:2027-01-31
+CVE-2026-154739 exp:2027-01-31
+CVE-2026-154740 exp:2027-01-31
