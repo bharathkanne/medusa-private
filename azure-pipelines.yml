@@ -86,7 +86,7 @@ stages:
     parameters:
       trivyVersion: "0.77.0"
       sonarServiceConnection: "Sonarqubedev"
-      sonarProjectKey: $(SONARPROJKEY)
+      sonarProjectKey: "$(SONARPROJKEY)"
 
   - template: .azure/templates/stages/validate-backend.yml
     parameters:
