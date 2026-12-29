@@ -96,6 +96,7 @@ stages:
       backendDir: "$(BACKEND_DIR)"
       lockfilePath: "$(LOCKFILE_PATH)"
       pnpmStoreDir: "$(PNPM_STORE_DIR)"
+      codecovToken: "$(CODE_COVTOKEN)"
 
   # - template: .azure/templates/stages/docker-build-scan-sign.yml
   #   parameters:
