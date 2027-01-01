@@ -147,6 +147,20 @@ stages:
 
       lockTag: true
 
+
+  # ==========================================
+  # Stage 4: GitOps Continuous Delivery
+  # ==========================================
+
+  - template: .azure/templates/stages/gitops-promote.yml
+    parameters:
+      dependsOn:
+        - Docker_Build_Scan_Sign
+
+      gitopsRepoUrl: "https://github.com/bharathkanne/medusa-gitops.git"
+
+      imageRepo: "$(IMAGE_REPO)"
+
   # - template: .azure/templates/stages/docker-build-scan-sign.yml
   #   parameters:
   #     dependsOn: [Validate_test]
