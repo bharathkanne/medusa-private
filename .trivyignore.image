@@ -95,3 +95,14 @@ CVE-2026-119379 exp:2027-01-31
 CVE-2026-119586 exp:2027-01-31
 CVE-2026-154739 exp:2027-01-31
 CVE-2026-154740 exp:2027-01-31
+# ============================================================
+# Debian 13 (Trixie) - SQLite vulnerability
+# Identified: 2027-01-01
+# Package: libsqlite3-0
+# Installed version: 3.46.1-7+deb13u2
+# Severity: HIGH
+# No fixed version reported by Trivy
+# Temporary exception pending upstream security patch
+# ============================================================
+
+CVE-2026-159452 exp:2027-01-31
