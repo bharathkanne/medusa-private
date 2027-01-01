@@ -62,31 +62,32 @@ RUN test -f apps/storefront/.next/standalone/apps/storefront/server.js
 # ==========================================
 # Stage 4: Production Runtime
 # ==========================================
-FROM base AS runtime
+FROM gcr.io/distroless/nodejs24-debian13:nonroot AS runtime
+
+WORKDIR /app
 
 ENV NODE_ENV=production \
     PORT=8000 \
     HOSTNAME=0.0.0.0 \
     NEXT_TELEMETRY_DISABLED=1
 
-COPY --from=builder --chown=node:node \
+COPY --from=builder --chown=1000:1000 \
     /app/apps/storefront/.next/standalone ./
 
-COPY --from=builder --chown=node:node \
-    /app/apps/storefront/.next/static ./apps/storefront/.next/static
+COPY --from=builder --chown=1000:1000 \
+    /app/apps/storefront/.next/static \
+    ./apps/storefront/.next/static
 
-COPY --from=builder --chown=node:node \
-    /app/apps/storefront/public ./apps/storefront/public
+COPY --from=builder --chown=1000:1000 \
+    /app/apps/storefront/public \
+    ./apps/storefront/public
 
-RUN mkdir -p /app/apps/storefront/.next/cache \
-    && chown -R node:node /app/apps/storefront/.next/cache
-
-USER node
+USER 1000:1000
 
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=10s \
     --start-period=30s --retries=3 \
-    CMD node -e "fetch('http://127.0.0.1:8000/dk/store').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+    CMD ["/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:8000/dk/store').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
-CMD ["node", "apps/storefront/server.js"]
+CMD ["apps/storefront/server.js"]
