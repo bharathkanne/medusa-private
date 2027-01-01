@@ -12,6 +12,10 @@ const S3_PATHNAME = process.env.MEDUSA_CLOUD_S3_PATHNAME
  * @type {import('next').NextConfig}
  */
 const nextConfig = {
+    ...(process.env.DOCKER_BUILD === "true" && {
+    output: "standalone",
+    outputFileTracingRoot: require("path").join(__dirname, "../../"),
+  }),
   reactStrictMode: true,
   async headers() {
     return [

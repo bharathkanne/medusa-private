@@ -5,6 +5,7 @@ trigger:
   paths:
     include:
       - apps/backend/**
+      - apps/storefront/**
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
@@ -16,10 +17,9 @@ trigger:
       - .trivyignore
       - .dockerignore
       - .trivyignore.image
-
+      - .trivyignore.storefront.image
     exclude:
       - "**/*.md"
-      - apps/storefront/**
 
 pr:
   branches:
@@ -28,6 +28,7 @@ pr:
   paths:
     include:
       - apps/backend/**
+      - apps/storefront/**
       - package.json
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
@@ -39,36 +40,56 @@ pr:
       - .trivyignore
       - .dockerignore
       - .trivyignore.image
+      - .trivyignore.storefront.image
     exclude:
       - "**/*.md"
-      - apps/storefront/**
 
 pool:
   vmImage: ubuntu-latest
 
+# ==========================================
+# Global variables
+# ==========================================
 
 variables:
   - group: test
+
   - name: NODE_VERSION
     value: "24.24.0"
+
   - name: PNPM_VERSION
     value: "10.12.3"
+
   - name: PNPM_STORE_DIR
     value: "$(Pipeline.Workspace)/.pnpm-store"
-  - name: BACKEND_DIR
-    value: "apps/backend"
+
   - name: LOCKFILE_PATH
     value: "pnpm-lock.yaml"
+
+  - name: BACKEND_DIR
+    value: "apps/backend"
+
+  - name: STOREFRONT_DIR
+    value: "apps/storefront"
+
   - name: IMAGE_TAG
     value: "$(Build.SourceVersion)"
+
   - name: IMAGE_REPO
     value: "$(CONTAINER_REGISTRY)/$(IMAGE_REPOSITORY)"
+
+  - name: STOREFRONT_IMAGE_REPO
+    value: "$(CONTAINER_REGISTRY)/medusa-storefront"
+
   - name: DOCKER_SERVICE_CONNECTION
     value: "medusa-acr-sc"
+
   - name: OIDC_SERVICE_CONNECTION
     value: "medusa-oidc-sc"
-  - name: IMAGE_REPO
-    value: "$(CONTAINER_REGISTRY)/$(IMAGE_REPOSITORY)"
+
+# ==========================================
+# Backend integration test services
+# ==========================================
 
 resources:
   containers:
@@ -97,30 +118,56 @@ resources:
         --health-retries 12
 
 stages:
+
+  # ==========================================
+  # Stage 1: Shared shift-left security
+  # ==========================================
+
   - template: .azure/templates/stages/security-shiftleft.yml
     parameters:
+      stageName: Shiftleft_Security
       trivyVersion: "0.77.0"
       sonarServiceConnection: "Sonarqubedev"
       sonarProjectKey: "$(SONARPROJKEY)"
+      sonarProjectName: "medusa app"
+
+  # ==========================================
+  # Stage 2A: Backend validation
+  # ==========================================
 
   - template: .azure/templates/stages/validate-backend.yml
     parameters:
-      dependsOn: [Shiftleft_Security]
+      dependsOn:
+        - Shiftleft_Security
       nodeVersion: "$(NODE_VERSION)"
       pnpmVersion: "$(PNPM_VERSION)"
       backendDir: "$(BACKEND_DIR)"
       lockfilePath: "$(LOCKFILE_PATH)"
       pnpmStoreDir: "$(PNPM_STORE_DIR)"
-     
 
-# ==========================================
-  # Stage 3: Container build and supply chain
+  # ==========================================
+  # Stage 2B: Storefront validation
+  # ==========================================
+
+  - template: .azure/templates/stages/validate-storefront.yml
+    parameters:
+      dependsOn:
+        - Shiftleft_Security
+      nodeVersion: "$(NODE_VERSION)"
+      pnpmVersion: "$(PNPM_VERSION)"
+      storefrontDir: "$(STOREFRONT_DIR)"
+      pnpmStoreDir: "$(PNPM_STORE_DIR)"
+
+  # ==========================================
+  # Stage 3A: Backend container supply chain
   # ==========================================
 
   - template: .azure/templates/stages/docker-build-scan-sign.yml
     parameters:
       dependsOn:
+        - Shiftleft_Security
         - Validate_test
+        - Validate_Storefront
 
       dockerfilePath: "apps/backend/Dockerfile"
 
@@ -147,35 +194,81 @@ stages:
 
       lockTag: true
 
-
   # ==========================================
-  # Stage 4: GitOps Continuous Delivery
+  # Stage 3B: Storefront container supply chain
+  # ==========================================
+
+  - template: .azure/templates/stages/docker-build-scan-sign.yml
+    parameters:
+      stageName: Docker_Storefront_Build_Scan_Sign
+
+      application: storefront
+
+      dependsOn:
+        - Shiftleft_Security
+        - Validate_Storefront
+
+      dockerfilePath: "apps/storefront/Dockerfile"
+
+      buildContext: "."
+
+      buildArgs: |
+        NEXT_PUBLIC_MEDUSA_BACKEND_URL=$(NEXT_PUBLIC_MEDUSA_BACKEND_URL)
+        NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=$(NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY)
+        NEXT_PUBLIC_BASE_URL=$(NEXT_PUBLIC_BASE_URL)
+        NEXT_PUBLIC_DEFAULT_REGION=$(NEXT_PUBLIC_DEFAULT_REGION)
+
+      platform: "linux/amd64"
+
+      imageRepo: "$(STOREFRONT_IMAGE_REPO)"
+
+      acrName: "$(ACR_NAME)"
+
+      oidcServiceConnection: "medusa-oidc-sc"
+
+      cosignKeyUri: "$(COSIGN_KEY_URI)"
+
+      trivyVersion: "0.77.0"
+
+      trivyIgnoreFile: ".trivyignore.storefront.image"
+
+      cosignVersion: "2.6.6"
+
+      lockTag: true
+  # ==========================================
+  # Stage 4A: Backend GitOps promotion
   # ==========================================
 
   - template: .azure/templates/stages/gitops-promote.yml
     parameters:
+      stageName: GitOps_Backend_Promote
+
+      application: backend
+
       dependsOn:
         - Docker_Build_Scan_Sign
+
+      dockerStage: Docker_Build_Scan_Sign
 
       gitopsRepoUrl: "https://github.com/bharathkanne/medusa-gitops.git"
 
       imageRepo: "$(IMAGE_REPO)"
 
-  # - template: .azure/templates/stages/docker-build-scan-sign.yml
-  #   parameters:
-  #     dependsOn: [Validate_test]
-  #     dockerfilePath: "apps/backend/Dockerfile"
-  #     buildContext: "."
-  #     imageRepo: "$(IMAGE_REPO)"
-  #     dockerServiceConnection: "$(DOCKER_SERVICE_CONNECTION)"
-  #     oidcServiceConnection: "$(OIDC_SERVICE_CONNECTION)"
-  #     trivyVersion: "0.77.0"
-  #     failOnVuln: true
+  # ==========================================
+  # Stage 4B: Storefront GitOps promotion
+  # ==========================================
 
-  # - template: .azure/templates/stages/gitops-promote.yml
-  #   parameters:
-  #     dependsOn: [Docker_Build_Scan_Sign]
-  #     environment: dev
-  #     appName: medusa-backend
-  #     gitopsRepoUrl: "$(GITOPS_REPO_URL)"
-  #     overlayPath: "$(GITOPS_DEV_OVERLAY)"
+  - template: .azure/templates/stages/gitops-promote.yml
+    parameters:
+      stageName: GitOps_Storefront_Promote
+
+      application: storefront
+
+      dependsOn:
+        - Docker_Storefront_Build_Scan_Sign
+
+      dockerStage: Docker_Storefront_Build_Scan_Sign
+
+      gitopsRepoUrl: "https://github.com/bharathkanne/medusa-gitops.git"
+
+      imageRepo: "$(STOREFRONT_IMAGE_REPO)"
