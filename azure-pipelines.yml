@@ -53,6 +53,7 @@ pool:
 
 variables:
   - group: test
+  - group: medusa-storefront
 
   - name: NODE_VERSION
     value: "24.24.0"
