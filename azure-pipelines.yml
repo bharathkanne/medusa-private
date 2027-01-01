@@ -73,11 +73,11 @@ variables:
   - name: STOREFRONT_DIR
     value: "apps/storefront"
 
-  - name: IMAGE_TAG
-    value: "$(Build.SourceVersion)"
+  - name: BACKEND_IMAGE_REPO
+    value: "medusaacr.azurecr.io/medusa-backend"
 
-  - name: IMAGE_REPO
-    value: "$(CONTAINER_REGISTRY)/$(IMAGE_REPOSITORY)"
+  - name: STOREFRONT_IMAGE_REPO
+    value: "medusaacr.azurecr.io/medusa-storefront"
 
   - name: STOREFRONT_IMAGE_REPO
     value: "$(CONTAINER_REGISTRY)/medusa-storefront"
@@ -179,7 +179,7 @@ stages:
 
       platform: "linux/amd64"
 
-      imageRepo: "$(IMAGE_REPO)"
+      imageRepo: "$(BACKEND_IMAGE_REPO)"
 
       acrName: "$(ACR_NAME)"
 
@@ -253,7 +253,7 @@ stages:
 
       gitopsRepoUrl: "https://github.com/bharathkanne/medusa-gitops.git"
 
-      imageRepo: "$(IMAGE_REPO)"
+      imageRepo: "$(BACKEND_IMAGE_REPO)"
 
   # ==========================================
   # Stage 4B: Storefront GitOps promotion
